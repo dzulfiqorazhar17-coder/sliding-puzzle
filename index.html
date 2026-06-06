@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slide — Puzzle Game</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #e2e0da;
+    --text: #1a1917;
+    --text-muted: #9a9790;
+    --accent: #1a1917;
+    --tile-bg: #ffffff;
+    --tile-hover: #f0efe9;
+    --tile-border: #dddbd4;
+    --empty: #ece9e2;
+    --success: #2d6a4f;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+    --radius: 4px;
+    --transition: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+  }
+
+  .container {
+    width: 100%;
+    max-width: 480px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .title {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: -0.5px;
+  }
+
+  .title span {
+    color: var(--text-muted);
+    font-weight: 300;
+  }
+
+  .size-toggle {
+    display: flex;
+    gap: 4px;
+    background: var(--border);
+    padding: 3px;
+    border-radius: var(--radius);
+  }
+
+  .size-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: var(--transition);
+  }
+
+  .size-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Stats row */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  /* Board wrapper */
+  .board-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .board {
+    display: grid;
+    gap: 6px;
+    aspect-ratio: 1;
+    width: 100%;
+  }
+
+  /* Tiles */
+  .tile {
+    background: var(--tile-bg);
+    border: 1px solid var(--tile-border);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(16px, 4vw, 28px);
+    font-weight: 400;
+    color: var(--text);
+    cursor: pointer;
+    transition: background var(--transition), transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+    user-select: none;
+    position: relative;
+    box-shadow: var(--shadow-sm);
+    letter-spacing: -1px;
+  }
+
+  .tile:hover {
+    background: var(--tile-hover);
+    border-color: #c8c5bc;
+  }
+
+  .tile:active {
+    transform: scale(0.96);
+  }
+
+  .tile.movable {
+    border-color: #b8b5ac;
+    cursor: pointer;
+  }
+
+  .tile.movable:hover {
+    background: #eae8e2;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+
+  .tile.empty {
+    background: var(--empty);
+    border-color: transparent;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.06);
+    cursor: default;
+  }
+
+  .tile.solved-tile {
+    background: #f0f7f4;
+    border-color: #b7d9c9;
+    color: var(--success);
+  }
+
+  .tile.sliding {
+    transition: background var(--transition), transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow var(--transition), border-color var(--transition);
+  }
+
+  /* Number badge position */
+  .tile-num {
+    font-size: 0.6em;
+    color: var(--text-muted);
+    position: absolute;
+    top: 5px;
+    left: 7px;
+    font-weight: 300;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    flex: 1;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 400;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: var(--transition);
+    letter-spacing: 0.3px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .btn:hover {
+    background: var(--tile-hover);
+    border-color: #c0bdb4;
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+  }
+
+  .btn.primary:hover {
+    background: #2d2b28;
+    border-color: #2d2b28;
+  }
+
+  /* Win overlay */
+  .win-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(245, 244, 240, 0.92);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 400ms ease;
+  }
+
+  .win-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .win-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 40px 48px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    transform: translateY(16px);
+    transition: transform 400ms cubic-bezier(0.34, 1.2, 0.64, 1);
+  }
+
+  .win-overlay.show .win-card {
+    transform: translateY(0);
+  }
+
+  .win-emoji {
+    font-size: 40px;
+  }
+
+  .win-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: -0.5px;
+  }
+
+  .win-stats {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+  }
+
+  .win-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .win-stat .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .win-stat .value {
+    font-family: 'DM Mono', monospace;
+    font-size: 24px;
+    font-weight: 500;
+  }
+
+  .win-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  /* Keyboard hint */
+  .hint {
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+  }
+
+  .hint kbd {
+    background: var(--border);
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-family: inherit;
+  }
+
+  @media (max-width: 400px) {
+    .container { padding: 16px; }
+    .tile { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="title">slide<span>.puzzle</span></div>
+    <div class="size-toggle">
+      <button class="size-btn active" data-size="3">3×3</button>
+      <button class="size-btn" data-size="4">4×4</button>
+      <button class="size-btn" data-size="5">5×5</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">moves</div>
+      <div class="stat-value" id="moves">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">time</div>
+      <div class="stat-value" id="timer">0:00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">best</div>
+      <div class="stat-value" id="best">—</div>
+    </div>
+  </div>
+
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="shuffleBtn">shuffle</button>
+    <button class="btn primary" id="solveBtn">solve hint</button>
+  </div>
+
+  <div class="hint">
+    use <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or click tiles to move
+  </div>
+</div>
+
+<!-- Win overlay -->
+<div class="win-overlay" id="winOverlay">
+  <div class="win-card">
+    <div class="win-emoji">✦</div>
+    <div class="win-title">puzzle solved</div>
+    <div class="win-stats">
+      <div class="win-stat">
+        <div class="label">moves</div>
+        <div class="value" id="winMoves">0</div>
+      </div>
+      <div class="win-stat">
+        <div class="label">time</div>
+        <div class="value" id="winTime">0:00</div>
+      </div>
+    </div>
+    <div class="win-actions">
+      <button class="btn" id="winNewBtn" style="min-width:120px">new game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────
+let size = 3;
+let tiles = [];
+let emptyIndex = 0;
+let moves = 0;
+let seconds = 0;
+let timerInterval = null;
+let started = false;
+let bestMoves = {};
+
+// ─── Init ─────────────────────────────────────────────────
+function initGame() {
+  clearInterval(timerInterval);
+  moves = 0;
+  seconds = 0;
+  started = false;
+  updateStats();
+
+  const total = size * size;
+  tiles = Array.from({ length: total }, (_, i) => i);
+  emptyIndex = total - 1;
+
+  shuffle();
+  renderBoard();
+}
+
+// ─── Shuffle (always solvable) ────────────────────────────
+function shuffle() {
+  const total = size * size;
+  // Do random valid moves from solved state
+  let empty = total - 1;
+  let prev = -1;
+  for (let i = 0; i < 200 + size * 80; i++) {
+    const neighbors = getNeighbors(empty).filter(n => n !== prev);
+    const pick = neighbors[Math.floor(Math.random() * neighbors.length)];
+    [tiles[empty], tiles[pick]] = [tiles[pick], tiles[empty]];
+    prev = empty;
+    empty = pick;
+  }
+  emptyIndex = tiles.indexOf(0);
+}
+
+function getNeighbors(idx) {
+  const row = Math.floor(idx / size);
+  const col = idx % size;
+  const result = [];
+  if (row > 0) result.push(idx - size);
+  if (row < size - 1) result.push(idx + size);
+  if (col > 0) result.push(idx - 1);
+  if (col < size - 1) result.push(idx + 1);
+  return result;
+}
+
+// ─── Render ───────────────────────────────────────────────
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  board.innerHTML = '';
+
+  const isSolved = checkSolved();
+
+  tiles.forEach((val, idx) => {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.dataset.index = idx;
+
+    if (val === 0) {
+      tile.classList.add('empty');
+    } else {
+      tile.textContent = val;
+      if (isSolved || val === idx + (idx >= tiles.indexOf(0) ? 0 : 0)) {
+        // check if tile is in correct position
+        const correctPos = val - 1;
+        if (idx === correctPos) {
+          tile.classList.add('solved-tile');
+        }
+      }
+
+      const isMovable = getNeighbors(emptyIndex).includes(idx);
+      if (isMovable) tile.classList.add('movable');
+
+      tile.addEventListener('click', () => handleMove(idx));
+    }
+
+    board.appendChild(tile);
+  });
+}
+
+// ─── Move ─────────────────────────────────────────────────
+function handleMove(idx) {
+  if (!getNeighbors(emptyIndex).includes(idx)) return;
+
+  if (!started) {
+    started = true;
+    timerInterval = setInterval(() => {
+      seconds++;
+      updateTimer();
+    }, 1000);
+  }
+
+  // Animate
+  const tileEl = document.querySelector(`[data-index="${idx}"]`);
+  tileEl.classList.add('sliding');
+
+  [tiles[emptyIndex], tiles[idx]] = [tiles[idx], tiles[emptyIndex]];
+  emptyIndex = idx;
+  moves++;
+
+  updateStats();
+
+  setTimeout(() => renderBoard(), 80);
+
+  if (checkSolved()) {
+    setTimeout(() => triggerWin(), 300);
+  }
+}
+
+function checkSolved() {
+  for (let i = 0; i < tiles.length - 1; i++) {
+    if (tiles[i] !== i + 1) return false;
+  }
+  return tiles[tiles.length - 1] === 0;
+}
+
+// ─── Win ──────────────────────────────────────────────────
+function triggerWin() {
+  clearInterval(timerInterval);
+
+  const timeStr = formatTime(seconds);
+  document.getElementById('winMoves').textContent = moves;
+  document.getElementById('winTime').textContent = timeStr;
+
+  // Best score
+  const key = `${size}x${size}`;
+  if (!bestMoves[key] || moves < bestMoves[key]) {
+    bestMoves[key] = moves;
+    localStorage.setItem('slidePuzzleBest_' + key, moves);
+  }
+  updateBest();
+
+  document.getElementById('winOverlay').classList.add('show');
+
+  // Celebrate tiles
+  renderBoard();
+}
+
+// ─── Stats ────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('moves').textContent = moves;
+  updateTimer();
+  updateBest();
+}
+
+function updateTimer() {
+  document.getElementById('timer').textContent = formatTime(seconds);
+}
+
+function updateBest() {
+  const key = `${size}x${size}`;
+  const best = bestMoves[key];
+  document.getElementById('best').textContent = best ? best : '—';
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+// ─── Solve Hint ───────────────────────────────────────────
+function showHint() {
+  // Highlight tiles adjacent to empty
+  const neighbors = getNeighbors(emptyIndex);
+  neighbors.forEach(idx => {
+    const el = document.querySelector(`[data-index="${idx}"]`);
+    if (el && !el.classList.contains('empty')) {
+      el.style.outline = '2px solid #1a1917';
+      el.style.outlineOffset = '-2px';
+      setTimeout(() => {
+        el.style.outline = '';
+        el.style.outlineOffset = '';
+      }, 800);
+    }
+  });
+}
+
+// ─── Keyboard ─────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  const keyMap = {
+    'ArrowUp':    () => { const t = emptyIndex + size; if (t < tiles.length) handleMove(t); },
+    'ArrowDown':  () => { const t = emptyIndex - size; if (t >= 0) handleMove(t); },
+    'ArrowLeft':  () => { const t = emptyIndex + 1; if (t % size !== 0) handleMove(t); },
+    'ArrowRight': () => { const t = emptyIndex - 1; if (emptyIndex % size !== 0) handleMove(t); },
+  };
+  if (keyMap[e.key]) {
+    e.preventDefault();
+    keyMap[e.key]();
+  }
+});
+
+// ─── Size toggle ──────────────────────────────────────────
+document.querySelectorAll('.size-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    size = parseInt(btn.dataset.size);
+    document.getElementById('winOverlay').classList.remove('show');
+    initGame();
+  });
+});
+
+// ─── Buttons ──────────────────────────────────────────────
+document.getElementById('shuffleBtn').addEventListener('click', () => {
+  document.getElementById('winOverlay').classList.remove('show');
+  initGame();
+});
+
+document.getElementById('solveBtn').addEventListener('click', showHint);
+document.getElementById('winNewBtn').addEventListener('click', () => {
+  document.getElementById('winOverlay').classList.remove('show');
+  initGame();
+});
+
+// ─── Load best scores ─────────────────────────────────────
+['3x3','4x4','5x5'].forEach(key => {
+  const val = localStorage.getItem('slidePuzzleBest_' + key);
+  if (val) bestMoves[key] = parseInt(val);
+});
+
+// ─── Start ────────────────────────────────────────────────
+initGame();
+</script>
+</body>
+</html>
